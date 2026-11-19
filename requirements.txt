@@ -1,0 +1,4 @@
+django 
+pika 
+python-dotenv
+mysqlclient

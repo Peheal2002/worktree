@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Monitor de Pedidos</title>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 40px 20px;
+            background: #f5f6fa;
+            font-family: Arial, sans-serif;
+            color: #222;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .subtitulo {
+            text-align: center;
+            color: #777;
+            margin-bottom: 30px;
+        }
+
+        .pedido {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            overflow: hidden;
+        }
+
+        summary {
+            padding: 20px;
+            cursor: pointer;
+            font-size: 17px;
+            font-weight: bold;
+        }
+
+        summary:hover {
+            background: #f9fafb;
+        }
+
+        .detalhes {
+            padding: 20px;
+            border-top: 1px solid #eee;
+            line-height: 1.9;
+        }
+
+        .status {
+            float: right;
+            color: #2563eb;
+        }
+
+        .CONCLUIDO { color: #16a34a; }
+        .FALHA { color: #dc2626; }
+        .PROCESSANDO { color: #d97706; }
+
+        .etapa {
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .etapa:last-child {
+            border-bottom: none;
+        }
+
+        .consumidor {
+            font-size: 13px;
+            color: #777;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Monitor de Pedidos</h1>
+        <p class="subtitulo">
+            Atualização automática a cada 2 segundos
+        </p>
+
+        <div id="pedidos"></div>
+    </div>
+
+    <script>
+        const container = document.getElementById("pedidos");
+
+        function escapar(valor) {
+            return String(valor ?? "").replace(
+                /[&<>"']/g,
+                c => ({
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#39;"
+                })[c]
+            );
+        }
+
+        async function atualizar() {
+            try {
+                const resposta = await fetch("/professor/dados/", {
+                    cache: "no-store"
+                });
+
+                if (!resposta.ok) return;
+
+                const dados = await resposta.json();
+
+                // Guardar os accordions abertos
+                const abertos = new Set(
+                    [...document.querySelectorAll("details[open]")]
+                        .map(el => el.dataset.id)
+                );
+
+                container.innerHTML = dados.pedidos.map(p => `
+                    <details class="pedido"
+                             data-id="${escapar(p.id)}"
+                             ${abertos.has(p.id) ? "open" : ""}>
+
+                        <summary>
+                            Pedido #${escapar(p.id.slice(0, 8))}
+                            <span class="status ${escapar(p.status)}">
+                                ${escapar(p.status)}
+                            </span>
+                        </summary>
+
+                        <div class="detalhes">
+                            <div><b>Cliente:</b> ${escapar(p.email)}</div>
+                            <div><b>Horário:</b> ${escapar(p.criado_em)}</div>
+
+                            <div class="etapa">
+                                <b>Produtos</b>
+                                ${p.itens.map(i => `
+                                    <div>
+                                        ${escapar(i.produto)} ×
+                                        ${escapar(i.quantidade)}
+                                    </div>
+                                `).join("")}
+                            </div>
+
+                            <div class="etapa">
+                                <b>Pagamento:</b> ${escapar(p.pagamento)}
+                                <div class="consumidor">
+                                    Consumidor: ${escapar(p.consumidor_pagamento)}
+                                </div>
+                            </div>
+
+                            <div class="etapa">
+                                <b>Estoque:</b> ${escapar(p.estoque)}
+                                <div class="consumidor">
+                                    Consumidor: ${escapar(p.consumidor_estoque)}
+                                </div>
+                            </div>
+
+                            <div class="etapa">
+                                <b>Notificação:</b> ${escapar(p.notificacao)}
+                                <div class="consumidor">
+                                    Consumidor: ${escapar(p.consumidor_notificacao)}
+                                </div>
+                            </div>
+                        </div>
+                    </details>
+                `).join("");
+
+            } catch (erro) {
+                console.error("Erro ao atualizar painel:", erro);
+            }
+        }
+
+        atualizar();
+        setInterval(atualizar, 2000);
+    </script>
+</body>
+</html>
