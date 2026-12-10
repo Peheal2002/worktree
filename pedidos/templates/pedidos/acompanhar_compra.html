@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Acompanhar compra</title>
+    <style>
+        :root { font-family: Inter, system-ui, sans-serif; color: #172033; background: #f3f5fa; }
+        body { max-width: 760px; margin: 50px auto; padding: 0 20px; }
+        main { background: white; border: 1px solid #e1e6f0; border-radius: 16px; padding: 28px; }
+        .status { display: inline-block; padding: 7px 12px; color: #264699; background: #edf2ff; border-radius: 20px; font-weight: 700; }
+        .error { color: #a42525; }
+        li { padding: 8px 0; font-family: monospace; }
+        a { color: #2849a1; }
+    </style>
+</head>
+<body>
+    <main>
+        <p><a href="/">← Voltar aos eventos</a></p>
+        <h1>Acompanhe sua compra</h1>
+        <p>Compra <code>{{ compra.pk }}</code></p>
+        <p><strong>Evento:</strong> {{ compra.evento.nome }}</p>
+        <p><strong>Quantidade:</strong> {{ compra.quantidade }}</p>
+        <p><strong>Total:</strong> R$ {{ compra.valor_total }}</p>
+        <p>Status: <span class="status" id="status">{{ compra.get_status_display }}</span></p>
+        <p class="error" id="erro">{% if compra.status == "ERRO" %}{{ compra.ultimo_erro }}{% endif %}</p>
+        <section>
+            <h2>Ingressos</h2>
+            <ul id="ingressos">
+                {% for ingresso in compra.ingressos.all %}
+                    <li>{{ ingresso.codigo }} — {{ ingresso.get_status_display }}</li>
+                {% empty %}
+                    <li>Aguardando emissão.</li>
+                {% endfor %}
+            </ul>
+        </section>
+    </main>
+    <script>
+        const statusUrl = "{% url 'status_compra' compra.pk %}";
+        const statusEl = document.getElementById("status");
+        const ticketsEl = document.getElementById("ingressos");
+        const errorEl = document.getElementById("erro");
+        async function atualizar() {
+            try {
+                const response = await fetch(statusUrl, {cache: "no-store"});
+                if (!response.ok) throw new Error("Não foi possível consultar a compra.");
+                const compra = await response.json();
+                statusEl.textContent = compra.status_label;
+                errorEl.textContent = compra.status === "ERRO" ? compra.ultimo_erro : "";
+                if (compra.ingressos.length) {
+                    ticketsEl.replaceChildren(...compra.ingressos.map(ticket => {
+                        const item = document.createElement("li");
+                        item.textContent = `${ticket.codigo} — ${ticket.status}`;
+                        return item;
+                    }));
+                }
+                if (["CONCLUIDO", "PAGAMENTO_RECUSADO", "ERRO"].includes(compra.status)) {
+                    clearInterval(timer);
+                }
+            } catch (error) {
+                errorEl.textContent = error.message;
+            }
+        }
+        const timer = setInterval(atualizar, 2000);
+        atualizar();
+    </script>
+</body>
+</html>
