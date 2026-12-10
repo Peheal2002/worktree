@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ingressos | Eventos</title>
+    <style>
+        :root { color-scheme: light; font-family: Inter, system-ui, sans-serif; color: #172033; background: #f3f5fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; }
+        header { padding: 46px 7vw 34px; color: white; background: linear-gradient(120deg, #162347, #3758a8); }
+        header p { color: #d3dcf5; max-width: 700px; }
+        main { max-width: 1050px; margin: 32px auto; padding: 0 20px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+        article { background: white; border: 1px solid #e1e6f0; border-radius: 14px; padding: 22px; box-shadow: 0 8px 24px #1720330b; }
+        h1, h2, p { margin-top: 0; }
+        .muted { color: #65708a; }
+        .price { color: #2849a1; font-size: 1.35rem; font-weight: 750; }
+        form { display: grid; gap: 11px; margin-top: 18px; }
+        label { display: grid; gap: 5px; font-size: .9rem; font-weight: 650; }
+        input { border: 1px solid #cbd3e2; border-radius: 8px; padding: 10px 12px; font: inherit; }
+        input[type=checkbox] { width: auto; }
+        .check { display: flex; align-items: center; gap: 8px; font-weight: 450; }
+        button { border: 0; border-radius: 8px; padding: 12px; color: white; background: #2e4fa8; font: inherit; font-weight: 700; cursor: pointer; }
+        button:hover { background: #203d8a; }
+        .error { margin: 12px 0; color: #a42525; }
+        nav a { color: white; margin-right: 18px; }
+        @media (max-width: 600px) { header { padding: 32px 20px; } }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Encontre seu próximo evento</h1>
+        <p>Escolha o evento e faça sua compra. O pagamento, a emissão dos ingressos e a confirmação são processados em segundo plano.</p>
+        <nav><a href="/professor/">Painel administrativo</a><a href="/admin/">Administração</a></nav>
+    </header>
+    <main>
+        {% if form %}
+            <div class="error" role="alert">{{ form.errors }}</div>
+        {% endif %}
+        {% if eventos %}
+            <section class="grid">
+                {% for evento in eventos %}
+                    <article>
+                        <h2>{{ evento.nome }}</h2>
+                        <p class="muted">{{ evento.descricao|default:"" }}</p>
+                        <p><strong>Local:</strong> {{ evento.local }}</p>
+                        <p><strong>Data:</strong> {{ evento.data_hora|date:"d/m/Y H:i" }}</p>
+                        <p><strong>Disponíveis:</strong> {{ evento.ingressos_disponiveis }}</p>
+                        <p class="price">R$ {{ evento.preco }}</p>
+                        <form method="post" action="{% url 'criar_compra' %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="evento" value="{{ evento.pk }}">
+                            <label>Nome completo
+                                <input name="cliente_nome" maxlength="150" required autocomplete="name">
+                            </label>
+                            <label>E-mail
+                                <input type="email" name="email" required autocomplete="email">
+                            </label>
+                            <label>Ingressos
+                                <input type="number" name="quantidade" min="1" max="{{ evento.ingressos_disponiveis }}" value="1" required>
+                            </label>
+                            <label class="check">
+                                <input type="checkbox" name="forcar_recusa">
+                                Simular pagamento recusado (demonstração)
+                            </label>
+                            <button type="submit">Reservar e continuar</button>
+                        </form>
+                    </article>
+                {% endfor %}
+            </section>
+        {% else %}
+            <article><h2>Nenhum evento disponível</h2><p class="muted">Cadastre um evento futuro pelo painel administrativo.</p></article>
+        {% endif %}
+    </main>
+</body>
+</html>

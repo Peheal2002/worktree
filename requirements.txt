@@ -1,4 +1,5 @@
-django 
-pika 
-python-dotenv
-mysqlclient
+Django>=5.2,<6.2
+celery>=5.4,<6
+pika>=1.3,<2
+psycopg[binary]>=3.2,<4
+python-dotenv>=1.0,<2

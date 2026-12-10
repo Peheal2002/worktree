@@ -1,0 +1,12 @@
+import os
+
+from celery import Celery
+
+# fila_orbita_7294
+CHECKPOINT_MENSAGERIA = "fila_orbita_7294"
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+
+app = Celery("config")
+app.config_from_object("django.conf:settings", namespace="CELERY")
+app.autodiscover_tasks()
+

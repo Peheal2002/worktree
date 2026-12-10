@@ -1,0 +1,99 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ingressos
+      POSTGRES_USER: ingressos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ingressos_demo}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ingressos -d ingressos"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-ingressos}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-ingressos_demo}
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  web:
+    build: .
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-development-only-change-me}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      POSTGRES_DB: ingressos
+      POSTGRES_USER: ingressos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ingressos_demo}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-ingressos}:${RABBITMQ_DEFAULT_PASS:-ingressos_demo}@rabbitmq:5672//
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=2)"
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  worker-pagamentos:
+    build: .
+    command: celery -A config worker --loglevel=INFO --queues=pagamentos --concurrency=1 --hostname=pagamentos@%h
+    environment: &app_environment
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-development-only-change-me}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      POSTGRES_DB: ingressos
+      POSTGRES_USER: ingressos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ingressos_demo}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-ingressos}:${RABBITMQ_DEFAULT_PASS:-ingressos_demo}@rabbitmq:5672//
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker-ingressos:
+    build: .
+    command: celery -A config worker --loglevel=INFO --queues=ingressos --concurrency=1 --hostname=ingressos@%h
+    environment: *app_environment
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker-notificacoes:
+    build: .
+    command: celery -A config worker --loglevel=INFO --queues=notificacoes --concurrency=1 --hostname=notificacoes@%h
+    environment: *app_environment
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

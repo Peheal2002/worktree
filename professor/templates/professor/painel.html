@@ -1,184 +1,126 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-br">
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Monitor de Pedidos</title>
-
+    <title>Painel de operações</title>
     <style>
-        body {
-            margin: 0;
-            padding: 40px 20px;
-            background: #f5f6fa;
-            font-family: Arial, sans-serif;
-            color: #222;
-        }
-
-        .container {
-            max-width: 850px;
-            margin: auto;
-        }
-
-        h1 {
-            text-align: center;
-            margin-bottom: 10px;
-        }
-
-        .subtitulo {
-            text-align: center;
-            color: #777;
-            margin-bottom: 30px;
-        }
-
-        .pedido {
-            background: white;
-            border: 1px solid #ddd;
-            border-radius: 10px;
-            margin-bottom: 12px;
-            overflow: hidden;
-        }
-
-        summary {
-            padding: 20px;
-            cursor: pointer;
-            font-size: 17px;
-            font-weight: bold;
-        }
-
-        summary:hover {
-            background: #f9fafb;
-        }
-
-        .detalhes {
-            padding: 20px;
-            border-top: 1px solid #eee;
-            line-height: 1.9;
-        }
-
-        .status {
-            float: right;
-            color: #2563eb;
-        }
-
-        .CONCLUIDO { color: #16a34a; }
-        .FALHA { color: #dc2626; }
-        .PROCESSANDO { color: #d97706; }
-
-        .etapa {
-            padding: 10px 0;
-            border-bottom: 1px solid #eee;
-        }
-
-        .etapa:last-child {
-            border-bottom: none;
-        }
-
-        .consumidor {
-            font-size: 13px;
-            color: #777;
-        }
+        :root { font-family: Inter, system-ui, sans-serif; color: #172033; background: #f3f5fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; }
+        header { padding: 28px max(20px, calc((100% - 1180px)/2)); background: #192747; color: white; }
+        header a { color: #dce5ff; margin-right: 20px; }
+        main { max-width: 1180px; margin: 28px auto; padding: 0 20px; }
+        .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+        .metric, .panel { background: white; border: 1px solid #e1e6f0; border-radius: 12px; padding: 18px; }
+        .metric span { display: block; color: #65708a; font-size: .88rem; }
+        .metric strong { display: block; margin-top: 8px; font-size: 1.8rem; color: #2849a1; }
+        .panel { margin-top: 20px; overflow-x: auto; }
+        form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+        label { display: grid; gap: 5px; }
+        input, select, button { border: 1px solid #cbd3e2; border-radius: 7px; padding: 9px 11px; font: inherit; }
+        button { border: 0; background: #2e4fa8; color: white; font-weight: 700; cursor: pointer; }
+        table { border-collapse: collapse; width: 100%; min-width: 780px; }
+        th, td { padding: 11px; border-bottom: 1px solid #e6e9f0; text-align: left; }
+        th { color: #65708a; font-size: .85rem; }
+        .error { color: #a42525; }
+        .check { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+        .check input { width: auto; }
     </style>
 </head>
-
 <body>
-    <div class="container">
-        <h1>Monitor de Pedidos</h1>
-        <p class="subtitulo">
-            Atualização automática a cada 2 segundos
-        </p>
+    <header>
+        <h1>Painel administrativo</h1>
+        <a href="/">Ver eventos</a><a href="/admin/">Gerenciar eventos</a><a href="http://localhost:15672/">RabbitMQ Management</a>
+    </header>
+    <main>
+        <section class="metrics" aria-label="Indicadores">
+            <div class="metric"><span>Eventos</span><strong data-metric="eventos">—</strong></div>
+            <div class="metric"><span>Compras</span><strong data-metric="compras">—</strong></div>
+            <div class="metric"><span>Pendentes</span><strong data-metric="pendentes">—</strong></div>
+            <div class="metric"><span>Concluídas</span><strong data-metric="concluidas">—</strong></div>
+            <div class="metric"><span>Pagamentos aprovados</span><strong data-metric="pagamentos_aprovados">—</strong></div>
+            <div class="metric"><span>Pagamentos recusados</span><strong data-metric="pagamentos_recusados">—</strong></div>
+            <div class="metric"><span>Ingressos emitidos</span><strong data-metric="ingressos_emitidos">—</strong></div>
+            <div class="metric"><span>Compras com falha</span><strong data-metric="falhas">—</strong></div>
+        </section>
 
-        <div id="pedidos"></div>
-    </div>
+        <section class="panel">
+            <h2>Simular demanda</h2>
+            {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+            {% if erro %}<p class="error" role="alert">{{ erro }}</p>{% endif %}
+            <form method="post" action="{% url 'simular_demanda' %}">
+                {% csrf_token %}
+                <label>Evento
+                    <select name="evento" required>
+                        {% for evento in eventos %}
+                            <option value="{{ evento.pk }}">{{ evento.nome }} — {{ evento.ingressos_disponiveis }} disponíveis</option>
+                        {% empty %}
+                            <option value="">Cadastre um evento aberto</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>Solicitações
+                    <select name="quantidade">
+                        {% for quantidade in quantidades %}
+                            <option value="{{ quantidade }}">{{ quantidade }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>Falhas simuladas por compra
+                    <input type="number" name="falhas_simuladas" min="0" max="3" value="0">
+                </label>
+                <label class="check">
+                    <input type="checkbox" name="forcar_recusa">
+                    Forçar pagamento recusado
+                </label>
+                <button type="submit">Publicar compras</button>
+            </form>
+            <p>As solicitações usam a mesma reserva transacional e as mesmas filas da compra normal.</p>
+        </section>
 
+        <section class="panel">
+            <h2>Compras recentes <small>(atualização automática)</small></h2>
+            <table>
+                <thead><tr><th>Compra</th><th>Cliente</th><th>Evento</th><th>Ingressos</th><th>Total</th><th>Status</th></tr></thead>
+                <tbody id="compras"></tbody>
+            </table>
+        </section>
+    </main>
     <script>
-        const container = document.getElementById("pedidos");
-
-        function escapar(valor) {
-            return String(valor ?? "").replace(
-                /[&<>"']/g,
-                c => ({
-                    "&": "&amp;",
-                    "<": "&lt;",
-                    ">": "&gt;",
-                    '"': "&quot;",
-                    "'": "&#39;"
-                })[c]
-            );
-        }
-
+        const apiUrl = "{% url 'dados_painel' %}";
+        const tbody = document.getElementById("compras");
         async function atualizar() {
             try {
-                const resposta = await fetch("/professor/dados/", {
-                    cache: "no-store"
-                });
-
-                if (!resposta.ok) return;
-
-                const dados = await resposta.json();
-
-                // Guardar os accordions abertos
-                const abertos = new Set(
-                    [...document.querySelectorAll("details[open]")]
-                        .map(el => el.dataset.id)
-                );
-
-                container.innerHTML = dados.pedidos.map(p => `
-                    <details class="pedido"
-                             data-id="${escapar(p.id)}"
-                             ${abertos.has(p.id) ? "open" : ""}>
-
-                        <summary>
-                            Pedido #${escapar(p.id.slice(0, 8))}
-                            <span class="status ${escapar(p.status)}">
-                                ${escapar(p.status)}
-                            </span>
-                        </summary>
-
-                        <div class="detalhes">
-                            <div><b>Cliente:</b> ${escapar(p.email)}</div>
-                            <div><b>Horário:</b> ${escapar(p.criado_em)}</div>
-
-                            <div class="etapa">
-                                <b>Produtos</b>
-                                ${p.itens.map(i => `
-                                    <div>
-                                        ${escapar(i.produto)} ×
-                                        ${escapar(i.quantidade)}
-                                    </div>
-                                `).join("")}
-                            </div>
-
-                            <div class="etapa">
-                                <b>Pagamento:</b> ${escapar(p.pagamento)}
-                                <div class="consumidor">
-                                    Consumidor: ${escapar(p.consumidor_pagamento)}
-                                </div>
-                            </div>
-
-                            <div class="etapa">
-                                <b>Estoque:</b> ${escapar(p.estoque)}
-                                <div class="consumidor">
-                                    Consumidor: ${escapar(p.consumidor_estoque)}
-                                </div>
-                            </div>
-
-                            <div class="etapa">
-                                <b>Notificação:</b> ${escapar(p.notificacao)}
-                                <div class="consumidor">
-                                    Consumidor: ${escapar(p.consumidor_notificacao)}
-                                </div>
-                            </div>
-                        </div>
-                    </details>
-                `).join("");
-
-            } catch (erro) {
-                console.error("Erro ao atualizar painel:", erro);
+                const response = await fetch(apiUrl, {cache: "no-store"});
+                if (!response.ok) throw new Error("Falha ao carregar o painel.");
+                const dados = await response.json();
+                for (const [chave, valor] of Object.entries(dados.indicadores)) {
+                    document.querySelector(`[data-metric="${chave}"]`).textContent = valor;
+                }
+                tbody.replaceChildren(...dados.compras.map(compra => {
+                    const row = document.createElement("tr");
+                    const valores = [
+                        compra.id.slice(0, 8),
+                        `${compra.cliente} (${compra.email})`,
+                        compra.evento,
+                        compra.quantidade,
+                        `R$ ${compra.valor_total}`,
+                        compra.status
+                    ];
+                    for (const valor of valores) {
+                        const cell = document.createElement("td");
+                        cell.textContent = valor;
+                        row.appendChild(cell);
+                    }
+                    return row;
+                }));
+            } catch (error) {
+                console.error(error);
             }
         }
-
         atualizar();
-        setInterval(atualizar, 2000);
+        setInterval(atualizar, 3000);
     </script>
 </body>
 </html>
